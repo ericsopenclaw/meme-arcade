@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Radiology Bingo 🏥</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@700&display=swap');
+
+    :root {
+      --bg: #0a0e1a;
+      --card-bg: #111827;
+      --accent: #3b82f6;
+      --accent2: #06b6d4;
+      --accent3: #8b5cf6;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --cell-hover: #1e3a5f;
+      --marked-bg: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      --bingo-color: #f59e0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated background */
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(59,130,246,0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(59,130,246,0.05) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .floating-badge {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      pointer-events: none;
+      z-index: 0;
+      animation: floatBadge 8s ease-in-out infinite alternate;
+    }
+    .floating-badge:nth-child(2) { animation-delay: -3s; }
+    .floating-badge:nth-child(3) { animation-delay: -5s; }
+
+    @keyframes floatBadge {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(30px, -30px) scale(1.1); }
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 700px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+
+    /* Header */
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .logo {
+      font-size: 3rem;
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--accent), var(--accent2), var(--accent3));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -1px;
+      animation: logoGlow 3s ease-in-out infinite alternate;
+    }
+
+    @keyframes logoGlow {
+      from { filter: drop-shadow(0 0 8px rgba(59,130,246,0.4)); }
+      to { filter: drop-shadow(0 0 20px rgba(139,92,246,0.6)); }
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-top: 6px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 10px 22px;
+      border: none;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent3));
+      color: white;
+      box-shadow: 0 4px 15px rgba(59,130,246,0.35);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 25px rgba(59,130,246,0.5);
+    }
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-secondary {
+      background: var(--card-bg);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .btn-secondary:hover {
+      background: var(--cell-hover);
+      border-color: var(--accent);
+    }
+
+    .btn-danger {
+      background: rgba(239,68,68,0.15);
+      color: #f87171;
+      border: 1px solid rgba(239,68,68,0.3);
+    }
+    .btn-danger:hover { background: rgba(239,68,68,0.25); }
+
+    /* Category pills */
+    .category-row {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .cat-pill {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: var(--card-bg);
+      color: var(--text-muted);
+      transition: all 0.2s;
+    }
+    .cat-pill.active, .cat-pill:hover {
+      background: var(--accent);
+      color: white;
+      border-color: var(--accent);
+    }
+
+    /* Bingo card */
+    .bingo-card-wrapper {
+      display: flex;
+      justify-content: center;
+    }
+
+    .bingo-card {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      width: 100%;
+      max-width: 520px;
+    }
+
+    .bingo-cell {
+      aspect-ratio: 1;
+      background: var(--card-bg);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4px;
+      font-size: clamp(0.5rem, 1.5vw, 0.78rem);
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+      overflow: hidden;
+      line-height: 1.3;
+      user-select: none;
+    }
+
+    .bingo-cell:hover:not(.marked):not(.free) {
+      background: var(--cell-hover);
+      border-color: var(--accent);
+      transform: scale(1.04);
+    }
+
+    .bingo-cell.marked {
+      background: var(--marked-bg);
+      border-color: transparent;
+      color: white;
+      animation: markPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .bingo-cell.marked::after {
+      content: '✓';
+      position: absolute;
+      top: 2px;
+      right: 4px;
+      font-size: 0.55rem;
+      opacity: 0.7;
+    }
+
+    @keyframes markPop {
+      0% { transform: scale(0.8); }
+      50% { transform: scale(1.15); }
+      100% { transform: scale(1); }
+    }
+
+    .bingo-cell.free {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      color: #1c1917;
+      font-size: 0.65rem;
+      cursor: default;
+    }
+
+    .bingo-cell.bingo-win {
+      animation: bingoWin 0.8s ease-in-out infinite alternate;
+    }
+
+    @keyframes bingoWin {
+      0% { box-shadow: 0 0 5px var(--bingo-color); }
+      100% { box-shadow: 0 0 25px var(--bingo-color), 0 0 50px rgba(245,158,11,0.3); }
+    }
+
+    /* Status bar */
+    .status-bar {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      min-height: 24px;
+    }
+
+    .status-bar .lines-count {
+      color: var(--bingo-color);
+      font-weight: 700;
+    }
+
+    /* BINGO overlay */
+    .bingo-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 20px;
+      backdrop-filter: blur(8px);
+    }
+    .bingo-overlay.show {
+      display: flex;
+      animation: fadeIn 0.4s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .bingo-overlay h1 {
+      font-size: 5rem;
+      font-family: 'JetBrains Mono', monospace;
+      background: linear-gradient(135deg, var(--bingo-color), #f97316, #f59e0b);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: bingoText 1s ease-in-out infinite alternate;
+    }
+
+    @keyframes bingoText {
+      from { transform: scale(1) rotate(-2deg); filter: drop-shadow(0 0 20px var(--bingo-color)); }
+      to { transform: scale(1.1) rotate(2deg); filter: drop-shadow(0 0 40px var(--bingo-color)); }
+    }
+
+    .bingo-overlay p {
+      color: var(--text-muted);
+      font-size: 1rem;
+    }
+
+    .confetti {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      top: -10px;
+      animation: confettiFall 3s linear forwards;
+      pointer-events: none;
+      z-index: 101;
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+
+    /* Print styles */
+    @media print {
+      body { background: white; color: black; }
+      .controls, .category-row, header { display: none; }
+      .bingo-card { max-width: 100%; }
+      .bingo-cell { border: 1px solid #ccc; background: white; color: black; }
+      .bingo-cell.marked { background: #eee; }
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      margin-top: 40px;
+      color: var(--text-muted);
+      font-size: 0.75rem;
+    }
+
+    .counter-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--card-bg);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 0.8rem;
+      color: var(--accent2);
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="floating-badge" style="width:300px;height:300px;background:rgba(59,130,246,0.15);top:-50px;left:-80px;"></div>
+<div class="floating-badge" style="width:250px;height:250px;background:rgba(139,92,246,0.12);bottom:0;right:-60px;"></div>
+<div class="floating-badge" style="width:200px;height:200px;background:rgba(6,182,212,0.1);top:40%;left:60%;"></div>
+
+<div class="container">
+  <header>
+    <div class="logo">🏥 Radiology Bingo</div>
+    <div class="subtitle">把日常工作變成一場遊戲 🎲</div>
+    <div class="counter-badge" id="cardCounter">已生成 0 張卡</div>
+  </header>
+
+  <div class="controls">
+    <button class="btn btn-primary" onclick="generateCard()">🎯 重新生成 Bingo 卡</button>
+    <button class="btn btn-secondary" onclick="window.print()">🖨️ 列印</button>
+    <button class="btn btn-danger" onclick="clearMarks()">🗑️ 清除標記</button>
+  </div>
+
+  <div class="category-row" id="categoryRow"></div>
+
+  <div class="bingo-card-wrapper">
+    <div class="bingo-card" id="bingoCard"></div>
+  </div>
+
+  <div class="status-bar" id="statusBar">點擊格子來標記遇到的診斷 👆</div>
+</div>
+
+<div class="bingo-overlay" id="bingoOverlay">
+  <h1>BINGO!</h1>
+  <p>🎉 恭喜完成一行！再接再厲！</p>
+  <button class="btn btn-primary" onclick="closeOverlay()">繼續遊戲</button>
+</div>
+
+<script>
+// ===== Radiology Terms Database =====
+const TERMS = {
+  "胸腔 Chest": [
+    "Pneumonia", "Effusion", "Pneumothorax", "Atelectasis", "Mass",
+    "Consolidation", "Emphysema", "Fibrosis", "Edema", "Nodule",
+    "Bronchiectasis", "COPD", "ARDS", "Hemothorax", "Pleural Thickening"
+  ],
+  "骨骼 Bone": [
+    "Fracture", "Osteoporosis", "Osteophytes", "Sclerosis", "Lytic Lesion",
+    "Spondylosis", "Disc Herniation", "Arthritis", "Osteonecrosis", "Bone Spur"
+  ],
+  "神經 Neuro": [
+    "Stroke", "ICH", "SAH", "SDH", "Tumor",
+    "Midline Shift", "Hydrocephalus", "AVM", "Aneurysm", "Dementia"
+  ],
+  "腹部 GI/GU": [
+    "Appendicitis", "Bowel Obstruction", "Free Air", "Mass", "Ileus",
+    "Pancreatitis", "Diverticulitis", "Kidney Stone", "Hydronephrosis", "Liver Cyst"
+  ],
+  "心血管 Cardio": [
+    "Cardiomegaly", "Pericardial Effusion", "Aortic Dilatation", "Coronary Calcification", "Heart Failure",
+    "Pacemaker", "Stent", "Dissection", "AAA", "DVT"
+  ],
+  "其他 Misc": [
+    "PICC Line", "NG Tube", "Tracheostomy", "Surgical Clip", "Hardware",
+    "Contrast Extravasation", "Air Bronchogram", "Halo Sign", "Silhouette Sign", "Spalding Sign"
+  ]
+};
+
+// Flatten for random selection
+const ALL_TERMS = Object.values(TERMS).flat();
+
+// Current card state
+let currentCard = [];
+let markedCells = new Set();
+let selectedCategories = new Set(Object.keys(TERMS));
+let cardCount = 0;
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function getFilteredTerms() {
+  let pool = [];
+  selectedCategories.forEach(cat => {
+    if (TERMS[cat]) pool.push(...TERMS[cat]);
+  });
+  if (pool.length < 24) pool = [...ALL_TERMS];
+  return shuffle(pool);
+}
+
+function generateCard() {
+  markedCells.clear();
+  const pool = getFilteredTerms();
+  currentCard = pool.slice(0, 24);
+  currentCard.splice(12, 0, 'FREE'); // Center is FREE
+  cardCount++;
+  localStorage.setItem('bingoCardCount', cardCount);
+  renderCard();
+  updateStatus();
+  updateCounter();
+}
+
+function renderCard() {
+  const card = document.getElementById('bingoCard');
+  card.innerHTML = '';
+  currentCard.forEach((term, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'bingo-cell' + (term === 'FREE' ? ' free' : '') + (markedCells.has(i) ? ' marked' : '');
+    cell.textContent = term;
+    if (term !== 'FREE') {
+      cell.addEventListener('click', () => toggleCell(i, cell));
+    }
+    card.appendChild(cell);
+  });
+}
+
+function toggleCell(index, cell) {
+  if (markedCells.has(index)) {
+    markedCells.delete(index);
+    cell.classList.remove('marked');
+  } else {
+    markedCells.add(index);
+    cell.classList.add('marked');
+    // Small bounce effect
+    cell.style.transform = 'scale(1.2)';
+    setTimeout(() => cell.style.transform = '', 200);
+  }
+  checkBingo();
+  updateStatus();
+}
+
+function checkBingo() {
+  const lines = findWinningLines();
+  // Highlight winning lines
+  document.querySelectorAll('.bingo-cell').forEach(c => c.classList.remove('bingo-win'));
+  lines.forEach(line => {
+    line.forEach(i => {
+      document.querySelectorAll('.bingo-cell')[i]?.classList.add('bingo-win');
+    });
+  });
+  if (lines.length > 0) {
+    showBingoOverlay(lines.length);
+  }
+}
+
+function findWinningLines() {
+  const lines = [];
+  const indices = Array.from({length: 25}, (_, i) => i);
+  
+  // Rows
+  for (let r = 0; r < 5; r++) {
+    const row = indices.slice(r*5, r*5+5);
+    if (row.every(i => markedCells.has(i) || currentCard[i] === 'FREE')) {
+      lines.push(row);
+    }
+  }
+  // Cols
+  for (let c = 0; c < 5; c++) {
+    const col = [c, c+5, c+10, c+15, c+20];
+    if (col.every(i => markedCells.has(i) || currentCard[i] === 'FREE')) {
+      lines.push(col);
+    }
+  }
+  // Diagonals
+  const d1 = [0, 6, 12, 18, 24];
+  if (d1.every(i => markedCells.has(i) || currentCard[i] === 'FREE')) lines.push(d1);
+  const d2 = [4, 8, 12, 16, 20];
+  if (d2.every(i => markedCells.has(i) || currentCard[i] === 'FREE')) lines.push(d2);
+
+  return lines;
+}
+
+function countMarked() {
+  return markedCells.size;
+}
+
+function updateStatus() {
+  const lines = findWinningLines().length;
+  const status = document.getElementById('statusBar');
+  let text = `已標記 ${countMarked()} 格`;
+  if (lines > 0) text += ` · <span class="lines-count">${lines} 條連線！ 🎉</span>`;
+  else text += ' · 還差 ' + (5 - countMarked()) + ' 格湊滿一行';
+  status.innerHTML = text;
+}
+
+function updateCounter() {
+  cardCount = parseInt(localStorage.getItem('bingoCardCount') || '0');
+  document.getElementById('cardCounter').textContent = `已生成 ${cardCount} 張卡`;
+}
+
+function clearMarks() {
+  markedCells.clear();
+  renderCard();
+  updateStatus();
+}
+
+function showBingoOverlay(count) {
+  const overlay = document.getElementById('bingoOverlay');
+  overlay.querySelector('p').textContent = `🎉 達成 ${count} 條連線！再接再厲！`;
+  overlay.classList.add('show');
+  spawnConfetti();
+}
+
+function closeOverlay() {
+  document.getElementById('bingoOverlay').classList.remove('show');
+}
+
+function spawnConfetti() {
+  const colors = ['#3b82f6','#8b5cf6','#f59e0b','#f97316','#06b6d4','#10b981','#ec4899'];
+  for (let i = 0; i < 60; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = colors[Math.floor(Math.random() * colors.length)];
+    c.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+    c.style.width = (Math.random() * 8 + 5) + 'px';
+    c.style.height = (Math.random() * 8 + 5) + 'px';
+    c.style.animationDuration = (Math.random() * 2 + 2) + 's';
+    c.style.animationDelay = (Math.random() * 0.8) + 's';
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 5000);
+  }
+}
+
+// Category filter UI
+function buildCategoryPills() {
+  const row = document.getElementById('categoryRow');
+  Object.keys(TERMS).forEach(cat => {
+    const pill = document.createElement('button');
+    pill.className = 'cat-pill active';
+    pill.textContent = cat;
+    pill.addEventListener('click', () => {
+      if (selectedCategories.has(cat)) {
+        if (selectedCategories.size > 1) {
+          selectedCategories.delete(cat);
+          pill.classList.remove('active');
+        }
+      } else {
+        selectedCategories.add(cat);
+        pill.classList.add('active');
+      }
+    });
+    row.appendChild(pill);
+  });
+}
+
+// Init
+buildCategoryPills();
+generateCard();
+</script>
+</body>
+</html>
